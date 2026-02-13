@@ -23,7 +23,11 @@ export const users = pgTable("users", {
 export const trades = pgTable("trades", {
   id: serial("id").primaryKey(),
   ticker: text("ticker").notNull(),
+  instrumentType: text("instrument_type").notNull().default("option"), // 'stock' | 'option'
+  optionStrategy: text("option_strategy").default("long_call"),
   type: text("type").notNull(), // 'calls' or 'puts'
+  account: text("account").notNull().default("Main Account"),
+  tags: text("tags").array().notNull().default([]),
   quantity: integer("quantity").notNull(),
   entryPrice: real("entry_price").notNull(),
   exitPrice: real("exit_price"),
@@ -155,6 +159,10 @@ export const insertTradeSchema = createInsertSchema(trades).omit({
   exitPrice: z.coerce.number().optional(),
   playbookId: z.coerce.number().optional(),
   usePlaybook: z.boolean().optional(),
+  instrumentType: z.enum(["stock", "option"]).optional(),
+  optionStrategy: z.string().optional(),
+  account: z.string().min(1).optional(),
+  tags: z.array(z.string()).optional(),
 });
 
 export const insertPremarketAnalysisSchema = createInsertSchema(premarketAnalysis).omit({

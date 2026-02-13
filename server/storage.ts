@@ -143,7 +143,11 @@ export class MemStorage implements IStorage {
     const trade1: Trade = {
       id: this.currentTradeId++,
       ticker: "SPY",
+      instrumentType: "option",
+      optionStrategy: "long_call",
       type: "calls",
+      account: "Main Account",
+      tags: ["breakout", "momentum"],
       quantity: 5,
       entryPrice: 2.50,
       exitPrice: 3.75,
@@ -163,7 +167,11 @@ export class MemStorage implements IStorage {
     const trade2: Trade = {
       id: this.currentTradeId++,
       ticker: "AAPL",
+      instrumentType: "option",
+      optionStrategy: "long_put",
       type: "puts",
+      account: "Main Account",
+      tags: ["reversal"],
       quantity: 3,
       entryPrice: 1.80,
       exitPrice: 1.25,
@@ -183,7 +191,11 @@ export class MemStorage implements IStorage {
     const trade3: Trade = {
       id: this.currentTradeId++,
       ticker: "QQQ",
+      instrumentType: "option",
+      optionStrategy: "long_call",
       type: "calls",
+      account: "IRA Account",
+      tags: ["vwap", "continuation"],
       quantity: 10,
       entryPrice: 1.95,
       exitPrice: 2.80,
@@ -336,6 +348,10 @@ export class MemStorage implements IStorage {
     const trade: Trade = {
       id,
       ...insertTrade,
+      instrumentType: insertTrade.instrumentType ?? "option",
+      optionStrategy: insertTrade.optionStrategy ?? "long_call",
+      account: insertTrade.account ?? "Main Account",
+      tags: insertTrade.tags ?? [],
       exitPrice: insertTrade.exitPrice ?? null,
       exitTime: insertTrade.exitTime ?? null,
       pnl: calculatedPnL,
@@ -381,6 +397,10 @@ export class MemStorage implements IStorage {
     
     const updatedTrade: Trade = { 
       ...mergedTrade, 
+      instrumentType: mergedTrade.instrumentType ?? "option",
+      optionStrategy: mergedTrade.optionStrategy ?? "long_call",
+      account: mergedTrade.account ?? "Main Account",
+      tags: mergedTrade.tags ?? [],
       pnl: calculatedPnL,
       timeClassification 
     };

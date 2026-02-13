@@ -12,7 +12,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Plus, ChartLine, Edit, Trash2, Clock, DollarSign, TrendingUp, TrendingDown, Upload } from "lucide-react";
+import { Plus, ChartLine, Edit, Trash2, Clock, DollarSign, TrendingUp, TrendingDown, Upload, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { calculateOptionsPnL, classifyTimeOfDay } from "@/lib/trade-calculations";
@@ -47,6 +47,8 @@ export default function TradesSectionMobile({ onNavigateToAnalysis }: TradesSect
   const [editingTrade, setEditingTrade] = useState<Trade | null>(null);
   const [entrySource, setEntrySource] = useState<"playbook" | "custom">("playbook");
   const [showBulkUpload, setShowBulkUpload] = useState(false);
+  const [aiInsights, setAiInsights] = useState<Record<number, { summary: string; coachingPoints: string[]; confidenceScore: number }>>({});
+  const [loadingAiTradeId, setLoadingAiTradeId] = useState<number | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -254,6 +256,26 @@ export default function TradesSectionMobile({ onNavigateToAnalysis }: TradesSect
       updateTradeMutation.mutate({ tradeId: editingTrade.id, data });
     } else {
       createTradeMutation.mutate(data);
+    }
+  };
+
+  const generateAiAnalysis = async (tradeId: number) => {
+    try {
+      setLoadingAiTradeId(tradeId);
+      const response = await fetch(`/api/trades/${tradeId}/ai-analysis`);
+      if (!response.ok) {
+        throw new Error("Failed to generate AI analysis");
+      }
+      const data = await response.json();
+      setAiInsights((prev) => ({ ...prev, [tradeId]: data }));
+    } catch (error) {
+      toast({
+        title: "AI Analysis Failed",
+        description: "Could not generate AI analysis for this trade.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoadingAiTradeId(null);
     }
   };
 
@@ -794,16 +816,40 @@ export default function TradesSectionMobile({ onNavigateToAnalysis }: TradesSect
                       )}
 
                       {/* Analysis Link */}
-                      {onNavigateToAnalysis && (
+                      <div className="grid grid-cols-1 gap-2">
+                        {onNavigateToAnalysis && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onNavigateToAnalysis(trade.id, 'analysis')}
+                            className="w-full"
+                          >
+                            <ChartLine className="w-4 h-4 mr-2" />
+                            Analyze Trade
+                          </Button>
+                        )}
                         <Button
-                          variant="outline"
+                          variant="secondary"
                           size="sm"
-                          onClick={() => onNavigateToAnalysis(trade.id, 'analysis')}
+                          onClick={() => generateAiAnalysis(trade.id)}
+                          disabled={loadingAiTradeId === trade.id}
                           className="w-full"
                         >
-                          <ChartLine className="w-4 h-4 mr-2" />
-                          Analyze Trade
+                          <Sparkles className="w-4 h-4 mr-2" />
+                          {loadingAiTradeId === trade.id ? "Generating AI insights..." : "AI Trade Analysis"}
                         </Button>
+                      </div>
+
+                      {aiInsights[trade.id] && (
+                        <div className="rounded-md border bg-muted/30 p-3 text-sm space-y-2">
+                          <p className="font-medium">{aiInsights[trade.id].summary}</p>
+                          <ul className="list-disc ml-4 space-y-1 text-muted-foreground">
+                            {aiInsights[trade.id].coachingPoints.map((point, idx) => (
+                              <li key={idx}>{point}</li>
+                            ))}
+                          </ul>
+                          <p className="text-xs text-muted-foreground">Confidence: {aiInsights[trade.id].confidenceScore}%</p>
+                        </div>
                       )}
                     </div>
                   </CardContent>

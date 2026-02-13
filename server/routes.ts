@@ -4,6 +4,24 @@ import { storage } from "./storage";
 import { getSession, authenticate, login, logout, getUser } from "./auth";
 import { insertTradeSchema, insertPremarketAnalysisSchema, insertTradeAnalysisSchema, insertPlaybookStrategySchema, insertIntradayNoteSchema } from "@shared/schema";
 
+
+const OPTION_STRATEGY_GUIDE: Record<string, string> = {
+  long_call: "Directional bullish options bet",
+  long_put: "Directional bearish options bet",
+  covered_call: "Income strategy selling calls against stock",
+  cash_secured_put: "Put selling to potentially acquire stock",
+  vertical_call_debit: "Defined-risk bullish debit spread",
+  vertical_put_debit: "Defined-risk bearish debit spread",
+  vertical_call_credit: "Defined-risk bearish credit spread",
+  vertical_put_credit: "Defined-risk bullish credit spread",
+  iron_condor: "Range-bound premium selling strategy",
+  straddle: "Long volatility bet around a catalyst",
+  strangle: "Cheaper long volatility position with wider strikes",
+  butterfly: "Neutral low-volatility structured spread",
+  calendar: "Time-decay differential strategy",
+  diagonal: "Directional calendar-style spread",
+};
+
 export async function registerRoutes(app: Express): Promise<Server> {
   // Session middleware
   app.use(getSession());
@@ -216,6 +234,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ message: "Failed to delete strategy" });
+    }
+  });
+
+  // Account and tag helper routes
+  app.get("/api/trades/meta", async (_req, res) => {
+    try {
+      const trades = await storage.getTrades();
+      const accounts = Array.from(new Set(trades.map((t) => t.account || "Main Account"))).sort();
+      const tags = Array.from(new Set(trades.flatMap((t) => t.tags || []))).sort();
+      const optionStrategies = Array.from(new Set(trades.map((t) => t.optionStrategy).filter(Boolean))).sort();
+      res.json({ accounts, tags, optionStrategies });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch trade metadata" });
+    }
+  });
+
+  app.get("/api/trades/:id/ai-analysis", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const trade = await storage.getTrade(id);
+      if (!trade) {
+        return res.status(404).json({ message: "Trade not found" });
+      }
+
+      const pnl = trade.pnl ?? 0;
+      const outcome = pnl > 0 ? "winner" : pnl < 0 ? "loser" : "breakeven";
+      const riskFlags: string[] = [];
+      if (trade.quantity >= 10) riskFlags.push("High position size");
+      if ((trade.exitPrice ?? 0) <= 0) riskFlags.push("Missing or invalid exit price");
+      if ((trade.entryPrice ?? 0) <= 0) riskFlags.push("Missing or invalid entry price");
+      if ((trade.tags?.length ?? 0) === 0) riskFlags.push("No tag metadata - classify setup for future review");
+
+      const analysis = {
+        tradeId: trade.id,
+        summary: `${trade.ticker} ${trade.instrumentType === "stock" ? "equity" : "options"} trade in ${trade.account} finished as ${outcome}.`,
+        strategyContext: OPTION_STRATEGY_GUIDE[trade.optionStrategy || ""] || "Custom strategy",
+        coachingPoints: [
+          pnl >= 0 ? "Good execution on profit protection." : "Review stop-loss and invalidation criteria before entry.",
+          trade.entryReason ? "Entry reason logged - maintain this habit." : "Add a precise entry reason for better pattern analysis.",
+          trade.exitReason ? "Exit reason logged - helps with process improvement." : "Document exit triggers to improve consistency.",
+        ],
+        riskFlags,
+        confidenceScore: Math.max(40, Math.min(95, 65 + (trade.entryReason ? 8 : 0) + (trade.exitReason ? 8 : 0) + ((trade.tags?.length || 0) * 3) + (pnl > 0 ? 6 : -6))),
+      };
+
+      res.json(analysis);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to generate AI analysis" });
     }
   });
 
